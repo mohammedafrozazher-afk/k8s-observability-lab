@@ -1,0 +1,33 @@
+# Lightweight settings for a laptop or CI cluster.
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    # pick up ServiceMonitors and PrometheusRules from any namespace, not only ones labelled for this release
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 2d
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+
+grafana:
+  adminPassword: local-lab-only     # change for anything but a local cluster
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+# control-plane components are not reachable in kind; skip them to avoid false "down" alerts
+kubeEtcd: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}

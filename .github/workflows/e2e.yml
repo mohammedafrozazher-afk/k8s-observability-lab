@@ -1,0 +1,47 @@
+name: e2e
+
+# Builds a real Kubernetes cluster (kind) on every push, installs Prometheus, Grafana and Alertmanager
+# with Helm, deploys the app, then proves: metrics are scraped, rules load, and injected errors
+# raise the error-budget alert.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifests against Kubernetes schemas
+        run: |
+          docker run --rm -v "$PWD:/w" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary \
+            -ignore-missing-schemas -kubernetes-version 1.31.0 /w/k8s
+      - name: Check PrometheusRule expressions with promtool
+        run: |
+          python3 -c "import yaml; d=yaml.safe_load(open('k8s/20-rules.yaml')); yaml.safe_dump({'groups': d['spec']['groups']}, open('rules.yml','w'))"
+          docker run --rm -v "$PWD:/w" --entrypoint promtool prom/prometheus:v2.53.0 check rules /w/rules.yml
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          config: kind-config.yaml
+          cluster_name: obs-lab
+      - name: Install kube-prometheus-stack
+        run: make monitoring
+      - name: Build, load and deploy the app
+        run: make app CLUSTER=obs-lab
+      - name: Verify end to end
+        run: ./scripts/verify.sh
+      - name: Debug output on failure
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n demo describe pods
+          kubectl -n monitoring get prometheus,servicemonitors,prometheusrules -A

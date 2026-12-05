@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-dashboard
+  namespace: demo
+  labels:
+    grafana_dashboard: '1'
+data:
+  checkout.json: "{\n  \"uid\": \"checkout-lab\",\n  \"title\": \"Checkout (k8s observability lab)\",\n  \"schemaVersion\": 39,\n  \"time\": {\n    \"from\": \"now-1h\",\n    \"to\": \"now\"\n  },\n  \"\
+    refresh\": \"30s\",\n  \"tags\": [\n    \"lab\"\n  ],\n  \"panels\": [\n    {\n      \"id\": 1,\n      \"type\": \"timeseries\",\n      \"title\": \"Requests per second\",\n      \"gridPos\": {\n  \
+    \      \"x\": 0,\n        \"y\": 0,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"prometheus\"\n      },\n      \"fieldConfig\"\
+    : {\n        \"defaults\": {\n          \"unit\": \"reqps\"\n        },\n        \"overrides\": []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"expr\": \"sum(rate(http_requests_total{service=\\\
+    \"checkout\\\"}[1m])) by (code)\",\n          \"legendFormat\": \"{{code}}\"\n        }\n      ]\n    },\n    {\n      \"id\": 2,\n      \"type\": \"timeseries\",\n      \"title\": \"Error ratio (5m)\
+    \ vs fast-burn threshold\",\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 0,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"datasource\": {\n        \"type\": \"prometheus\",\n\
+    \        \"uid\": \"prometheus\"\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"percentunit\"\n        },\n        \"overrides\": []\n      },\n      \"targets\"\
+    : [\n        {\n          \"refId\": \"A\",\n          \"expr\": \"checkout:error_ratio:rate5m\",\n          \"legendFormat\": \"error ratio\"\n        },\n        {\n          \"refId\": \"B\",\n \
+    \         \"expr\": \"14.4 * 0.001\",\n          \"legendFormat\": \"fast-burn threshold\"\n        }\n      ]\n    },\n    {\n      \"id\": 3,\n      \"type\": \"timeseries\",\n      \"title\": \"\
+    p99 latency\",\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 8,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\"\
+    : \"prometheus\"\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"s\"\n        },\n        \"overrides\": []\n      },\n      \"targets\": [\n        {\n         \
+    \ \"refId\": \"A\",\n          \"expr\": \"checkout:latency_p99:5m\",\n          \"legendFormat\": \"p99\"\n        }\n      ]\n    },\n    {\n      \"id\": 4,\n      \"type\": \"timeseries\",\n   \
+    \   \"title\": \"Pod restarts (15m)\",\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 8,\n        \"w\": 12,\n        \"h\": 8\n      },\n      \"datasource\": {\n        \"type\": \"prometheus\"\
+    ,\n        \"uid\": \"prometheus\"\n      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"short\"\n        },\n        \"overrides\": []\n      },\n      \"targets\": [\n\
+    \        {\n          \"refId\": \"A\",\n          \"expr\": \"increase(kube_pod_container_status_restarts_total{namespace=\\\"demo\\\"}[15m])\",\n          \"legendFormat\": \"{{pod}}\"\n        }\n\
+    \      ]\n    }\n  ]\n}"

@@ -1,0 +1,46 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: checkout-slo
+  namespace: demo
+spec:
+  groups:
+    - name: checkout-recording
+      rules:
+        - record: checkout:error_ratio:rate5m
+          expr: |
+            sum(rate(http_requests_total{service="checkout",code=~"5.."}[5m]))
+            / sum(rate(http_requests_total{service="checkout"}[5m]))
+        - record: checkout:error_ratio:rate1h
+          expr: |
+            sum(rate(http_requests_total{service="checkout",code=~"5.."}[1h]))
+            / sum(rate(http_requests_total{service="checkout"}[1h]))
+        - record: checkout:latency_p99:5m
+          expr: |
+            histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service="checkout"}[5m])))
+    - name: checkout-alerts
+      rules:
+        - alert: CheckoutErrorBudgetFastBurn
+          # 99.9% availability SLO: 14.4x burn over 1h and 5m spends 2% of a 30-day budget
+          expr: checkout:error_ratio:rate1h > (14.4 * 0.001) and checkout:error_ratio:rate5m > (14.4 * 0.001)
+          for: 2m
+          labels: {severity: page}
+          annotations:
+            summary: Checkout is burning its error budget 14x too fast
+        - alert: CheckoutLatencyHigh
+          expr: checkout:latency_p99:5m > 0.5
+          for: 10m
+          labels: {severity: ticket}
+          annotations:
+            summary: Checkout p99 latency above 500 ms for 10 minutes
+        - alert: CheckoutPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="demo",container="checkout"}[15m]) > 2
+          labels: {severity: ticket}
+          annotations:
+            summary: "Pod {{ $labels.pod }} restarted more than twice in 15 minutes"
+        - alert: CheckoutNotScraped
+          expr: absent(up{job="checkout",namespace="demo"} == 1)
+          for: 5m
+          labels: {severity: page}
+          annotations:
+            summary: Prometheus cannot scrape any checkout pod
