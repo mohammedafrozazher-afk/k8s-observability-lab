@@ -39,11 +39,14 @@ alert_active() { curl -sf "http://localhost:$PROM_PORT/api/v1/alerts" | grep -q 
 wait_for "error ratio rises above the fast-burn threshold" 300 burning
 echo "error ratio now: $(q 'checkout:error_ratio:rate5m')"
 wait_for "CheckoutErrorBudgetFastBurn alert is pending or firing" 300 alert_active
-curl -sf "http://localhost:$PROM_PORT/api/v1/alerts" | python3 -c '
-import json, sys
-for a in json.load(sys.stdin)["data"]["alerts"]:
-    if a["labels"]["alertname"].startswith("Checkout"):
-        print(f"  {a[\"state\"]:>8}  {a[\"labels\"][\"alertname\"]}")'
+curl -sf "http://localhost:$PROM_PORT/api/v1/alerts" > /tmp/alerts.json
+python3 - <<'PY'
+import json
+for a in json.load(open("/tmp/alerts.json"))["data"]["alerts"]:
+    name = a["labels"]["alertname"]
+    if name.startswith("Checkout"):
+        print(f"  {a['state']:>8}  {name}")
+PY
 
 echo "restoring normal error rate"
 for pod in $(kubectl -n demo get pods -l app=checkout -o name); do
